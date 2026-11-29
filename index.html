@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1220" />
+  <title>Skyline Balance VR – Seiltanz gegen Höhenangst</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f1a2e'/%3E%3Crect x='8' y='18' width='12' height='40' rx='2' fill='%233b82f6'/%3E%3Crect x='44' y='14' width='12' height='44' rx='2' fill='%2360a5fa'/%3E%3Cpath d='M20 26 Q32 30 44 26' stroke='%23f8fafc' stroke-width='2.5' fill='none'/%3E%3Cline x1='22' y1='22' x2='42' y2='22' stroke='%23f59e0b' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- WebGL / WebXR Canvas Container -->
+  <div id="xr-container" aria-hidden="true"></div>
+
+  <!-- 2D Startseite (wird beim Start der VR-Session vollständig ausgeblendet) -->
+  <main id="landing-ui" class="landing-ui">
+    <div class="landing-shell">
+      <header class="hero-header">
+        <div class="brand-badge">WebXR · Google Daydream</div>
+        <h1>Skyline Balance VR</h1>
+        <p class="hero-subtitle">
+          Seiltanz-Simulator zum stufenweisen Abtrainieren von Höhenangst – optimiert für Smartphone-VR &amp; Daydream-Controller.
+        </p>
+      </header>
+
+      <!-- 1. Daydream Controller Verbindung -->
+      <section class="panel controller-panel" aria-labelledby="controller-heading">
+        <div class="panel-header">
+          <div>
+            <h2 id="controller-heading">1. Daydream Controller</h2>
+            <p class="panel-hint">Befestige den Controller mittig an der Balancierstange und verbinde ihn per Web Bluetooth.</p>
+          </div>
+          <span id="controller-status-pill" class="status-pill status-disconnected">Nicht verbunden</span>
+        </div>
+
+        <div class="controller-actions">
+          <button id="btn-connect-daydream" class="btn btn-secondary" type="button">
+            <span class="btn-icon" aria-hidden="true">ᛒ</span>
+            <span id="btn-connect-label">Daydream Controller verbinden (Web Bluetooth)</span>
+          </button>
+          <button id="btn-calibrate" class="btn btn-outline" type="button" disabled>
+            Kalibrieren
+          </button>
+        </div>
+
+        <div class="controller-telemetry">
+          <div class="telemetry-item">
+            <span class="telemetry-label">Status</span>
+            <strong id="telemetry-state">Warte auf Verbindung</strong>
+          </div>
+          <div class="telemetry-item">
+            <span class="telemetry-label">Akkustand</span>
+            <strong id="telemetry-battery">–</strong>
+          </div>
+          <div class="telemetry-item telemetry-level">
+            <span class="telemetry-label">Stangen-Neigung</span>
+            <div class="level-track" aria-label="Neigungsanzeige">
+              <div class="level-center-mark"></div>
+              <div id="telemetry-level-bar" class="level-indicator"></div>
+            </div>
+          </div>
+        </div>
+        <p id="controller-message" class="status-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- 2. Setting-Auswahl -->
+      <section class="panel scenes-panel" aria-labelledby="scenes-heading">
+        <div class="panel-header">
+          <div>
+            <h2 id="scenes-heading">2. Setting auswählen</h2>
+            <p class="panel-hint">Wähle deine Trainingsumgebung. Weitere Schwierigkeitsstufen sind architektonisch vorbereitet.</p>
+          </div>
+        </div>
+
+        <div id="scene-grid" class="scene-grid" role="radiogroup" aria-label="Trainings-Settings">
+          <!-- Dynamisch aus scenes/index.js gerendert -->
+        </div>
+      </section>
+
+      <!-- 3. VR-Start -->
+      <section class="panel launch-panel">
+        <div class="launch-cta-group">
+          <button id="btn-start-vr" class="btn btn-primary btn-vr" type="button">
+            <span class="btn-vr-icon" aria-hidden="true">🥽</span>
+            <span>In VR starten</span>
+          </button>
+          <button id="btn-start-desktop" class="btn btn-ghost" type="button">
+            Desktop- / Vorschau-Modus (Maus &amp; Tastatur)
+          </button>
+        </div>
+
+        <p id="vr-support-note" class="vr-support-note" role="status" aria-live="polite">
+          Prüfe WebXR-Unterstützung…
+        </p>
+
+        <details class="controls-legend">
+          <summary>Steuerung &amp; Hinweise anzeigen</summary>
+          <ul>
+            <li><strong>Schritte (Primär):</strong> Auf der Stelle oder entlang einer Bodenlinie gehen – der Beschleunigungssensor erkennt jeden Schritt (0,7 m).</li>
+            <li><strong>Touchpad (Fallback):</strong> Nach vorne drücken / gedrückt halten bewegt dich ruhig vorwärts; Loslassen stoppt sofort.</li>
+            <li><strong>Home-Taste:</strong> Lang drücken oder Doppelklick zentriert Blick- und Stangen-Ausrichtung neu.</li>
+            <li><strong>App-Taste:</strong> Startet den aktuellen Durchgang jederzeit neu.</li>
+            <li><strong>Desktop-Test:</strong> Maus ziehen = Umschauen, <kbd>W</kbd>/<kbd>↑</kbd> = Schritt vorwärts, <kbd>A</kbd>/<kbd>D</kbd> = Stange neigen, <kbd>R</kbd> = Zentrieren, <kbd>Leertaste</kbd> = Neustart.</li>
+          </ul>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <!-- Minimaler Desktop-Vorschau-Steuerungsbalken (NIEMALS in VR sichtbar) -->
+  <div id="desktop-bar" class="desktop-bar hidden" aria-hidden="true">
+    <div class="desktop-bar-info">
+      <span id="desktop-step-label">Schritt 0 / 10</span>
+      <span class="desktop-bar-sep">·</span>
+      <span>Maus: Umschauen · W: Schritt · A/D: Balance · R: Zentrieren</span>
+    </div>
+    <div class="desktop-bar-actions">
+      <button id="btn-desktop-restart" class="btn btn-small btn-outline" type="button">Neustart</button>
+      <button id="btn-desktop-exit" class="btn btn-small btn-secondary" type="button">Menü</button>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
